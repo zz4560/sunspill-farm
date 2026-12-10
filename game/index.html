@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sunspill Farm — a terraced hillside harvest game</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Trebuchet MS", "Segoe UI", Verdana, sans-serif;
+    background: linear-gradient(180deg, #7ec8e3 0%, #bfe8d8 55%, #f7e8b0 100%);
+    color: #3a2c1c; overflow: hidden;
+  }
+  #app { width: 1280px; margin: 0 auto; padding: 10px 14px 6px; }
+  header {
+    display: flex; align-items: center; gap: 18px;
+    background: #fff8e7; border: 3px solid #8a5a2b; border-radius: 14px;
+    padding: 6px 16px; box-shadow: 0 3px 0 rgba(90,50,10,.25);
+  }
+  header h1 { font-size: 26px; color: #b3541e; letter-spacing: 1px; white-space: nowrap; }
+  header h1 small { display: block; font-size: 11px; color: #8a6d4b; letter-spacing: 2px; font-weight: normal; }
+  .stat { text-align: center; min-width: 92px; }
+  .stat b { display: block; font-size: 19px; color: #2f6b2f; }
+  .stat span { font-size: 11px; color: #8a6d4b; text-transform: uppercase; letter-spacing: 1px; }
+  #goalbar { flex: 1; }
+  #goalbar .lbl { font-size: 12px; color: #8a6d4b; display: flex; justify-content: space-between; }
+  .bar { height: 14px; background: #e8dcc3; border: 2px solid #8a5a2b; border-radius: 8px; overflow: hidden; margin-top: 2px; }
+  .bar > div { height: 100%; background: linear-gradient(90deg, #f6b73c, #e2703a); width: 0%; transition: width .3s; }
+  #energybar > div { background: linear-gradient(90deg, #7ed07e, #2f9e44); }
+  #main { display: flex; gap: 12px; margin-top: 10px; }
+  #stage { position: relative; width: 880px; height: 600px; flex: none; }
+  canvas { display: block; width: 880px; height: 600px; border: 3px solid #8a5a2b; border-radius: 14px;
+    box-shadow: 0 4px 0 rgba(90,50,10,.25); background: #aee3f5; cursor: pointer; }
+  #overlay {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(30, 60, 30, .45); border-radius: 14px; z-index: 5;
+  }
+  #overlay.hidden { display: none; }
+  .card {
+    background: #fff8e7; border: 3px solid #8a5a2b; border-radius: 16px; padding: 22px 28px;
+    max-width: 560px; text-align: center; box-shadow: 0 8px 24px rgba(0,0,0,.35);
+  }
+  .card h2 { font-size: 34px; color: #b3541e; margin-bottom: 4px; }
+  .card h3 { font-size: 15px; color: #2f6b2f; margin-bottom: 10px; font-weight: normal; }
+  .card p { font-size: 14px; line-height: 1.55; margin-bottom: 8px; text-align: left; }
+  .card .keys { font-size: 13px; color: #6b4e2e; background: #f3e6c8; border-radius: 8px; padding: 8px 10px; text-align: left; line-height: 1.7; }
+  .bigbtn {
+    margin-top: 12px; font-family: inherit; font-size: 19px; font-weight: bold; color: #fff;
+    background: linear-gradient(180deg, #f6b73c, #e2703a); border: 3px solid #8a3c10; border-radius: 12px;
+    padding: 10px 34px; cursor: pointer; box-shadow: 0 4px 0 #8a3c10;
+  }
+  .bigbtn:active { transform: translateY(3px); box-shadow: 0 1px 0 #8a3c10; }
+  aside {
+    width: 360px; flex: none; background: #fff8e7; border: 3px solid #8a5a2b; border-radius: 14px;
+    padding: 8px 12px; box-shadow: 0 3px 0 rgba(90,50,10,.25); height: 600px; overflow-y: auto;
+  }
+  aside h3 { font-size: 13px; color: #b3541e; border-bottom: 2px dashed #d9b380; padding-bottom: 2px; margin: 5px 0 3px; letter-spacing: 1px; }
+  aside h3:first-child { margin-top: 0; }
+  .toolrow { display: flex; gap: 6px; }
+  .tool {
+    flex: 1; font-family: inherit; border: 2px solid #8a5a2b; border-radius: 10px; background: #f3e6c8;
+    padding: 4px 2px; cursor: pointer; text-align: center; font-size: 12px; line-height: 1.3; color: #3a2c1c;
+  }
+  .tool .ic { font-size: 20px; display: block; }
+  .tool.sel { background: #ffd97a; box-shadow: 0 0 0 3px #e2703a inset; font-weight: bold; }
+  .tool kbd { font-size: 10px; background: #fff; border: 1px solid #999; border-radius: 4px; padding: 0 4px; }
+  .seedrow { display: flex; align-items: center; gap: 6px; padding: 2px 2px; border-bottom: 1px solid #ecd9ae; font-size: 12.5px; }
+  .seedrow .dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #8a5a2b; flex: none; }
+  .seedrow .nm { flex: 1; }
+  .seedrow .nm small { color: #8a6d4b; font-size: 11px; }
+  .seedrow .have { font-weight: bold; color: #2f6b2f; min-width: 30px; text-align: right; }
+  .seedrow button, .widebtn {
+    font-family: inherit; font-size: 12px; font-weight: bold; cursor: pointer; color: #fff;
+    background: #2f9e44; border: 2px solid #1d6b2c; border-radius: 8px; padding: 4px 9px;
+  }
+  .seedrow button.buy { background: #e2703a; border-color: #8a3c10; }
+  .seedrow button:disabled { opacity: .45; cursor: default; }
+  .seedrow button.sel { box-shadow: 0 0 0 3px #ffd23e; }
+  .invline { display: flex; justify-content: space-between; font-size: 13px; padding: 2px 2px; }
+  .invline b { color: #2f6b2f; }
+  #log { font-size: 12px; line-height: 1.45; color: #5a4028; min-height: 40px; }
+  #log div { border-bottom: 1px dotted #e0c896; padding: 1px 0; }
+  .btnrow { display: flex; gap: 8px; margin-top: 6px; }
+  .widebtn { flex: 1; font-size: 14px; padding: 6px 4px; }
+  .widebtn.sleep { background: #4a6fa5; border-color: #2c4a73; }
+  .widebtn.ghost { background: #f3e6c8; color: #3a2c1c; border-color: #8a5a2b; }
+  footer { margin-top: 8px; font-size: 12.5px; color: #4a3520; text-align: center; }
+  footer b { color: #8a3c10; }
+  #testout { display: none; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>☀️ Sunspill Farm<small>TERRACED HILLSIDE HARVEST</small></h1>
+    <div class="stat"><b id="h-day">Day 1</b><span id="h-season">Spring</span></div>
+    <div class="stat"><b id="h-weather">☀️ Sunny</b><span>weather</span></div>
+    <div class="stat"><b id="h-coins">40g</b><span>coins</span></div>
+    <div class="stat"><b id="h-score">0</b><span>score</span></div>
+    <div id="goalbar">
+      <div class="lbl"><span>🎯 Goal: earn <b>600g</b> by end of Day 32</span><span id="h-goal">40 / 600g</span></div>
+      <div class="bar"><div id="goalfill"></div></div>
+      <div class="lbl" style="margin-top:3px"><span>⚡ Energy</span><span id="h-energy">24 / 24</span></div>
+      <div class="bar" id="energybar"><div id="energyfill" style="width:100%"></div></div>
+    </div>
+  </header>
+  <div id="main">
+    <div id="stage">
+      <canvas id="game" width="880" height="600"></canvas>
+      <div id="overlay"><div class="card" id="card"></div></div>
+    </div>
+    <aside>
+      <h3>🧰 Tools — click, or press 1–3</h3>
+      <div class="toolrow" id="tools"></div>
+      <h3>🌱 Seeds — select to plant, Buy for coins</h3>
+      <div id="seeds"></div>
+      <h3>🧺 Inventory — seeds &amp; harvest</h3>
+      <div id="inv"></div>
+      <div class="btnrow"><button class="widebtn" id="sellbtn">💰 Sell all harvest</button></div>
+      <h3>📜 Field notes</h3>
+      <div id="log"></div>
+      <div class="btnrow">
+        <button class="widebtn sleep" id="sleepbtn">🌙 Sleep — next day (N)</button>
+        <button class="widebtn ghost" id="soundbtn">🔊 Sound on</button>
+        <button class="widebtn ghost" id="helpbtn">❓ Help</button>
+      </div>
+    </aside>
+  </div>
+  <footer>
+    <b>Move:</b> WASD / arrows &nbsp;·&nbsp; <b>Use tool:</b> Space or click a plot &nbsp;·&nbsp;
+    <b>Tools:</b> 1 Hoe · 2 Watering can · 3 Basket &nbsp;·&nbsp; <b>Seeds:</b> 4–8 &nbsp;·&nbsp;
+    <b>Next day:</b> N &nbsp;·&nbsp; Watered crops grow overnight. Rain waters everything for free!
+  </footer>
+</div>
+<div id="testout"></div>
+<script>
+"use strict";
+/* =====================================================================
+   SUNSPILL FARM — an original terraced-hillside farming game.
+   All art is drawn in code (canvas + CSS). No network, no assets,
+   no wall-clock dependence for game state. Deterministic seeded RNG.
+   ===================================================================== */
+
+// ---------- seeded RNG (deterministic per day) ----------
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// ---------- game data ----------
+const CROPS = {
+  lettuce:  { name: "Cloud Lettuce", icon: "🥬", color: "#7bc96f", dark: "#4c9a44", seed: 4,  days: 2, sell: 9,  key: "4" },
+  moonbean: { name: "Moonbean",      icon: "🫘", color: "#b388e6", dark: "#7d4fc4", seed: 6,  days: 3, sell: 14, key: "5" },
+  pepper:   { name: "Ember Pepper",  icon: "🌶️", color: "#ff7a45", dark: "#d9480f", seed: 10, days: 4, sell: 24, key: "6" },
+  sunmelon: { name: "Sunmelon",      icon: "🍈", color: "#ffb020", dark: "#e8890c", seed: 14, days: 5, sell: 34, key: "7" },
+  starberry:{ name: "Starberry",     icon: "🍓", color: "#ff5d8f", dark: "#d6336c", seed: 20, days: 6, sell: 55, key: "8" },
+};
+const CROP_KEYS = Object.keys(CROPS);
+const SEASONS = [
+  { name: "Spring", grass: "#7cc46a", grass2: "#68b457", sky: ["#8fd0f0", "#cfeefb"], hill: "#8fce7d" },
+  { name: "Summer", grass: "#5fbf4d", grass2: "#4da63d", sky: ["#6ec1f2", "#cdeffb"], hill: "#79c95f" },
+  { name: "Autumn", grass: "#d9a44a", grass2: "#c78f33", sky: ["#f2b879", "#fdeec9"], hill: "#e0aa52" },
+  { name: "Winter", grass: "#b9d3c0", grass2: "#a4c2ae", sky: ["#a8c8de", "#e8f2f8"], hill: "#b3cdb9" },
+];
+const GOAL_COINS = 600, TOTAL_DAYS = 32, DAYS_PER_SEASON = 8, MAX_ENERGY = 24;
+const COLS = 8, ROWS = 5;
+const GX = 48, GY = 168, TW = 92, TH = 76, GAPX = 98, GAPY = 82; // tile layout
+
+// ---------- state ----------
+let S; // game state
+function freshState() {
+  return {
+    started: false, over: false, won: false,
+    day: 1, coins: 40, energy: MAX_ENERGY, score: 0,
+    harvested: 0, earned: 40,
+    seeds: { lettuce: 2, moonbean: 1, pepper: 0, sunmelon: 0, starberry: 0 },
+    harvest: { lettuce: 0, moonbean: 0, pepper: 0, sunmelon: 0, starberry: 0 },
+    grid: Array.from({ length: ROWS }, () => Array.from({ length: COLS }, () => ({ tilled: false, crop: null, growth: 0, watered: false }))),
+    tool: "hoe", seedSel: "lettuce",
+    px: 4, py: 2, dir: 1, // player tile
+    wx: 0, wy: 0, moving: false, bob: 0,
+    weather: "sunny", timeOfDay: 0.25,
+    log: [], particles: [], floaters: [], butterflies: [],
+    sound: true, actionCount: 0,
+  };
+}
+function seasonOf(day) { return SEASONS[Math.min(3, Math.floor((day - 1) / DAYS_PER_SEASON))]; }
+function seasonDay(day) { return ((day - 1) % DAYS_PER_SEASON) + 1; }
+function tileCX(c) { return GX + c * GAPX + TW / 2; }
+function tileCY(r) { return GY + r * GAPY + TH / 2; }
+function weatherFor(day) {
+  const r = mulberry32(day * 7919 + 13)();
+  return r < 0.14 ? "rainy" : r < 0.34 ? "cloudy" : "sunny";
+}
+function log(msg) {
+  S.log.unshift(msg);
+  if (S.log.length > 3) S.log.pop();
+  renderUI();
+}
+
+// ---------- audio: tiny WebAudio bleeps, no files ----------
+let AC = null;
+function beep(freq, dur, type, vol) {
+  if (!S.sound) return;
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.type = type || "sine"; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol || 0.08, AC.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + dur);
+    o.connect(g); g.connect(AC.destination);
+    o.start(); o.stop(AC.currentTime + dur);
+  } catch (e) { /* audio unavailable: play silent */ }
+}
+const sfx = {
+  till()  { beep(140, 0.12, "triangle", 0.12); },
+  plant() { beep(520, 0.10, "sine", 0.08); beep(780, 0.12, "sine", 0.06); },
+  water() { beep(900, 0.08, "sine", 0.05); setTimeout(() => beep(700, 0.08, "sine", 0.05), 70); },
+  harvest(){ beep(660, 0.09, "square", 0.05); setTimeout(() => beep(990, 0.14, "square", 0.05), 80); },
+  coin()  { beep(1180, 0.10, "sine", 0.07); setTimeout(() => beep(1560, 0.16, "sine", 0.07), 90); },
+  sleep() { beep(392, 0.25, "sine", 0.06); setTimeout(() => beep(330, 0.3, "sine", 0.06), 200); },
+  error() { beep(180, 0.15, "sawtooth", 0.05); },
+};
+
+// ---------- particles / floaters ----------
+function burst(x, y, color, n, spread) {
+  for (let i = 0; i < (n || 10); i++) {
+    const a = Math.random() * Math.PI * 2, sp = 20 + Math.random() * (spread || 50);
+    S.particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 30, life: 0.6 + Math.random() * 0.4, t: 0, color, r: 2 + Math.random() * 3 });
+  }
+}
+function floater(x, y, text, color) { S.floaters.push({ x, y, text, color: color || "#fff", t: 0, life: 1.2 }); }
+</script>
+<script src="logic.js"></script>
+<script src="render.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
